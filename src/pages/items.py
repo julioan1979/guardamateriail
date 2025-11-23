@@ -33,7 +33,7 @@ def render(data_manager: DataManager):
             theme.show_info("Ainda não existem itens registados. Use o separador 'Adicionar Novo' para criar o primeiro item!")
         else:
             # Filtros
-            col_f1, col_f2, col_f3 = st.columns(3)
+            col_f1, col_f2, col_f3, col_f4 = st.columns(4)
             
             with col_f1:
                 search_term = st.text_input("🔍 Pesquisar", placeholder="Nome do material...")
@@ -45,6 +45,13 @@ def render(data_manager: DataManager):
             with col_f3:
                 states = ["Todos"] + sorted(items_df["Estado"].dropna().unique().tolist())
                 selected_state = st.selectbox("📊 Estado", states)
+            
+            with col_f4:
+                # Filtro por localização
+                locations = ["Todas"]
+                if "Localização Atual" in items_df.columns:
+                    locations += sorted(items_df["Localização Atual"].dropna().unique().tolist())
+                selected_location = st.selectbox("📍 Localização", locations)
             
             # Aplicar filtros
             filtered_df = items_df.copy()
@@ -62,6 +69,9 @@ def render(data_manager: DataManager):
             if selected_state != "Todos":
                 filtered_df = filtered_df[filtered_df["Estado"] == selected_state]
             
+            if selected_location != "Todas" and "Localização Atual" in filtered_df.columns:
+                filtered_df = filtered_df[filtered_df["Localização Atual"] == selected_location]
+            
             # Estatísticas rápidas
             col_s1, col_s2, col_s3 = st.columns(3)
             with col_s1:
@@ -76,13 +86,53 @@ def render(data_manager: DataManager):
             with col_s3:
                 st.metric("Total Geral", len(items_df))
             
+            # Estatísticas de localização (Top 3 localizações)
+            if "Localização Atual" in filtered_df.columns:
+                st.markdown("### 📍 Distribuição por Localização")
+                
+                # Contar itens por localização (excluindo "Sem localização" e "Erro ao carregar")
+                location_counts = filtered_df[
+                    ~filtered_df["Localização Atual"].isin(["Sem localização", "Erro ao carregar"])
+                ]["Localização Atual"].value_counts().head(3)
+                
+                if not location_counts.empty:
+                    col_l1, col_l2, col_l3 = st.columns(3)
+                    
+                    # Top 1
+                    if len(location_counts) >= 1:
+                        with col_l1:
+                            st.metric(
+                                f"🥇 {location_counts.index[0][:30]}",
+                                f"{location_counts.iloc[0]} itens",
+                                help="Localização com mais itens"
+                            )
+                    
+                    # Top 2
+                    if len(location_counts) >= 2:
+                        with col_l2:
+                            st.metric(
+                                f"🥈 {location_counts.index[1][:30]}",
+                                f"{location_counts.iloc[1]} itens"
+                            )
+                    
+                    # Top 3
+                    if len(location_counts) >= 3:
+                        with col_l3:
+                            st.metric(
+                                f"🥉 {location_counts.index[2][:30]}",
+                                f"{location_counts.iloc[2]} itens"
+                            )
+                else:
+                    theme.show_info("Nenhum item possui localização definida ainda")
+
+            
             st.markdown("---")
             
             # Mostrar tabela
             if not filtered_df.empty:
-                # Selecionar colunas para mostrar
+                # Selecionar colunas para mostrar (com Localização Atual entre Material e Categoria)
                 display_columns = []
-                for col in ["Material", "Categoria", "Estado", "Unidade", "Quantidade Atual", "Entradas Totais", "Saídas Totais"]:
+                for col in ["Material", "Localização Atual", "Categoria", "Estado", "Unidade", "Quantidade Atual", "Entradas Totais", "Saídas Totais"]:
                     if col in filtered_df.columns:
                         display_columns.append(col)
                 
