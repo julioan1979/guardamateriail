@@ -5,9 +5,12 @@ import streamlit as st
 import pandas as pd
 from datetime import datetime
 
-from src.data_manager import DataManager
+from src.data_manager import DataManager, LOCATION_NO_DATA, LOCATION_ERROR
 from src.ui import theme
 from src.schema_sync import get_options_with_fallback
+
+# Constantes para interface
+MAX_LOCATION_NAME_LENGTH = 30
 
 
 def render(data_manager: DataManager):
@@ -90,9 +93,9 @@ def render(data_manager: DataManager):
             if "Localização Atual" in filtered_df.columns:
                 st.markdown("### 📍 Distribuição por Localização")
                 
-                # Contar itens por localização (excluindo "Sem localização" e "Erro ao carregar")
+                # Contar itens por localização (excluindo valores especiais)
                 location_counts = filtered_df[
-                    ~filtered_df["Localização Atual"].isin(["Sem localização", "Erro ao carregar"])
+                    ~filtered_df["Localização Atual"].isin([LOCATION_NO_DATA, LOCATION_ERROR])
                 ]["Localização Atual"].value_counts().head(3)
                 
                 if not location_counts.empty:
@@ -102,7 +105,7 @@ def render(data_manager: DataManager):
                     if len(location_counts) >= 1:
                         with col_l1:
                             st.metric(
-                                f"🥇 {location_counts.index[0][:30]}",
+                                f"🥇 {location_counts.index[0][:MAX_LOCATION_NAME_LENGTH]}",
                                 f"{location_counts.iloc[0]} itens",
                                 help="Localização com mais itens"
                             )
@@ -111,7 +114,7 @@ def render(data_manager: DataManager):
                     if len(location_counts) >= 2:
                         with col_l2:
                             st.metric(
-                                f"🥈 {location_counts.index[1][:30]}",
+                                f"🥈 {location_counts.index[1][:MAX_LOCATION_NAME_LENGTH]}",
                                 f"{location_counts.iloc[1]} itens"
                             )
                     
@@ -119,7 +122,7 @@ def render(data_manager: DataManager):
                     if len(location_counts) >= 3:
                         with col_l3:
                             st.metric(
-                                f"🥉 {location_counts.index[2][:30]}",
+                                f"🥉 {location_counts.index[2][:MAX_LOCATION_NAME_LENGTH]}",
                                 f"{location_counts.iloc[2]} itens"
                             )
                 else:

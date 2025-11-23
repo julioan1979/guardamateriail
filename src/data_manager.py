@@ -11,6 +11,10 @@ from datetime import datetime
 
 from src.config import get_airtable_config, TABLES, CACHE_TTL
 
+# Constantes para localização de itens
+LOCATION_NO_DATA = "Sem localização"
+LOCATION_ERROR = "Erro ao carregar"
+
 
 class DataManager:
     """Classe para gerir dados do Airtable com cache"""
@@ -59,6 +63,20 @@ class DataManager:
     
     # === ITENS ===
     
+    def _extract_first_id(self, value: Any) -> Optional[str]:
+        """
+        Extrair primeiro ID de um array ou lista Airtable
+        
+        Args:
+            value: Valor que pode ser lista, array ou outro tipo
+            
+        Returns:
+            Primeiro ID se existir, None caso contrário
+        """
+        if isinstance(value, list) and len(value) > 0:
+            return value[0]
+        return None
+    
     def _get_last_location_for_items(self) -> pd.DataFrame:
         """
         Obter a última localização de cada item baseado nos movimentos
@@ -85,14 +103,12 @@ class DataManager:
         if movements_with_location.empty:
             return pd.DataFrame(columns=["item_id", "location_id", "Localização Atual"])
         
-        # Extrair primeiro ID do array de Local
+        # Extrair IDs usando helper method
         movements_with_location["location_id"] = movements_with_location["Local"].apply(
-            lambda x: x[0] if isinstance(x, list) and len(x) > 0 else None
+            self._extract_first_id
         )
-        
-        # Extrair primeiro ID do array de Item
         movements_with_location["item_id"] = movements_with_location["Item"].apply(
-            lambda x: x[0] if isinstance(x, list) and len(x) > 0 else None
+            self._extract_first_id
         )
         
         # Ordenar por data (mais recente primeiro) e pegar última localização por item
@@ -157,13 +173,14 @@ class DataManager:
                     items_df = items_df.drop(columns=["item_id"])
                 
                 # Preencher valores nulos com mensagem apropriada
-                items_df["Localização Atual"] = items_df["Localização Atual"].fillna("Sem localização")
+                items_df["Localização Atual"] = items_df["Localização Atual"].fillna(LOCATION_NO_DATA)
             else:
                 # Se não houver movimentos com localização, adicionar coluna vazia
-                items_df["Localização Atual"] = "Sem localização"
+                items_df["Localização Atual"] = LOCATION_NO_DATA
         except Exception as e:
-            st.error(f"Erro ao obter localização dos itens: {e}")
-            items_df["Localização Atual"] = "Erro ao carregar"
+            error_details = f"Detalhes: {type(e).__name__} - {str(e)}"
+            st.error(f"Erro ao obter localização dos itens. {error_details}")
+            items_df["Localização Atual"] = LOCATION_ERROR
         
         return items_df
     
